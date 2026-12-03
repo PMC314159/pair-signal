@@ -19,6 +19,15 @@ test('contain preserves the whole bitmap for tall and wide uploads without chang
  assert.equal(moved.x-base.x,31);assert.equal(moved.y-base.y,-18);
 });
 
+test('profile contain keeps every image corner inside the circular mask',()=>{
+ const r={x:10,y:20,w:48,h:48},cx=r.x+24,cy=r.y+24;
+ for(const [w,h]of[[400,400],[300,1200],[1600,300]]){
+  const p=imagePlacement(w,h,r,{fit:'contain',clip:'circle',zoom:1});
+  for(const x of[p.x,p.x+p.w])for(const y of[p.y,p.y+p.h])assert.ok(Math.hypot(x-cx,y-cy)<24);
+  assert.ok(Math.abs(p.w/p.h-w/h)<1e-9);
+ }
+});
+
 test('D-day uses calendar days and Korean midnight, including leap years',()=>{
  assert.equal(todayInSeoul(new Date('2026-12-02T14:59:59Z')),'2026-12-02');
  assert.equal(todayInSeoul(new Date('2026-12-02T15:00:00Z')),'2026-12-03');
@@ -44,6 +53,8 @@ test('every ratio keeps all independent illustrations and D-day inside the frame
  for(const [ratio,[w,h]]of Object.entries(RATIOS)){
   const l=sceneLayout(w,h),f=l.frame;
   assert.equal(l.cover.w,l.cover.h,ratio+' square album cover');
+  const top=l.cover.y-l.music.y,left=l.cover.x-l.music.x,right=l.music.x+l.music.w-l.cover.x-l.cover.w;
+  assert.ok(Math.abs(top-left)<1e-8&&Math.abs(left-right)<1e-8,ratio+' equal album gutters');
   assert.ok(l.days.h<=86*l.u,ratio+' compact D-day');
   for(const key of['rail','avatar','hero','music','cover','media','quote','reply','days']){
    const r=l[key];assert.ok(r.w>0&&r.h>0,ratio+' '+key+' dimensions');

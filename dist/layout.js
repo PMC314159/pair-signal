@@ -4,9 +4,10 @@ export function sceneLayout(width,height){
  const rail={x:frame.x+12*u,y:frame.y+16*u,w:66*u,h:frame.h-32*u};
  const avatar={x:rail.x+9*u,y:rail.y+rail.h*.52,w:48*u,h:48*u};
  const hero={...frame};
- const side=compact?{x:frame.x+94*u,y:frame.y+frame.h-310*u,w:frame.w-112*u,h:290*u}:{x:frame.x+frame.w-284*u,y:frame.y+20*u,w:264*u,h:frame.h-40*u};
- const music=compact?{x:side.x,y:side.y,w:side.w*.43,h:side.h}:{x:side.x,y:side.y,w:side.w,h:side.h*.58};
- const albumSize=Math.min(music.w-28*u,music.h-156*u);
+ const side=compact?{x:frame.x+94*u,y:frame.y+frame.h-420*u,w:frame.w-112*u,h:400*u}:{x:frame.x+frame.w-284*u,y:frame.y+20*u,w:264*u,h:frame.h-40*u};
+ const musicWidth=compact?Math.min(side.w*.43-20*u,side.h-128*u):side.w-28*u;
+ const music={x:compact?side.x+(side.w*.43-musicWidth)/2:side.x+(side.w-musicWidth)/2,y:side.y,w:musicWidth,h:musicWidth+128*u};
+ const albumSize=music.w-28*u;
  const cover={x:music.x+(music.w-albumSize)/2,y:music.y+14*u,w:albumSize,h:albumSize};
  const days=compact?{x:side.x+side.w*.47,y:side.y,w:side.w*.53,h:82*u}:{x:side.x,y:music.y+music.h+14*u,w:side.w,h:86*u};
  const quote=compact?{x:days.x,y:days.y+days.h+14*u,w:days.w,h:112*u}:{x:side.x,y:days.y+days.h+14*u,w:side.w,h:112*u};
