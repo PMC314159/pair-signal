@@ -80,8 +80,8 @@ export function renderScene(c,s,images,time=s.duration){
   for(const [i,line]of rightLines.entries())text(c,line,l.quote.x+l.quote.w-52*u,l.reply.y+l.reply.h/2+5*u+(i-(rightLines.length-1)/2)*18*u,14*u,messageWidth,ink,500,'right');
  });
  appear(c,progress,.28,.22,u,()=>{
-  text(c,s.eyebrow||'',p.x,p.y-78*u,13*u,p.w,'#ffffffcf',600);
-  text(c,s.pair||'',p.x,p.y-26*u,46*u,p.w,'#fff',700);
+  text(c,s.eyebrow||'',p.x,p.y-66*u,13*u,p.w,'#ffffffcf',600);
+  text(c,s.pair||'',p.x,p.y-14*u,46*u,p.w,'#fff',700);
  });
  if(s.credit.trim())text(c,'© '+s.credit.trim(),WIDTH-30*u,HEIGHT-18*u,13*u,WIDTH-60*u,'#fff',500,'right');
 }
