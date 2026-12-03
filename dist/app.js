@@ -1,4 +1,4 @@
-import {WIDTH,HEIGHT,setSize,renderScene,playerGeometry} from './renderer.js';
+import {WIDTH,HEIGHT,setSize,renderScene,playerGeometry} from './renderer.js?v=20261203-colors-1';
 import {formatTime,exportSize} from './model.js';
 import {todayInSeoul} from './days.js';
 const $=id=>document.getElementById(id),canvas=$('preview'),ctx=canvas.getContext('2d');
