@@ -2,8 +2,9 @@ import {WIDTH,HEIGHT,setSize,renderScene,playerGeometry} from './renderer.js';
 import {formatTime,exportSize} from './model.js';
 import {todayInSeoul} from './days.js';
 const $=id=>document.getElementById(id),canvas=$('preview'),ctx=canvas.getContext('2d');
+const colorKeys=["musicCardColor","musicTextColor","musicAccentColor","railCircleColor","railIconColor","railAccentColor"];
 const slots=['main','background','cover','media','avatar','reply'];
-const defaults={pair:'Midnight Hour',eyebrow:'EVERY MOMENT, WITH YOU',tagline:'같은 순간에 머무는 우리.',quote:'저를 떠나지 말아 주세요.',reply:'예.',songTitle:'Our favorite song',songArtist:'A soundtrack for us',credit:'',blur:28,resolution:'1',ratio:'16:9',duration:6,startDate:'2026-05-24',rollDays:10,ddayEnabled:true,transforms:Object.fromEntries(slots.map(k=>[k,{zoom:1,panX:0,panY:0,fit:['main','background','cover'].includes(k)?'cover':'contain'}]))};
+const defaults={pair:'Midnight Hour',eyebrow:'EVERY MOMENT, WITH YOU',quote:'저를 떠나지 말아 주세요.',reply:'예.',songTitle:'Our favorite song',songArtist:'A soundtrack for us',credit:'',musicCardColor:'#ffffff',musicTextColor:'#34323a',musicAccentColor:'#9b75ee',musicOpacity:58,railCircleColor:'#ffffff',railIconColor:'#7c7782',railAccentColor:'#9b75ee',railOpacity:94,blur:28,resolution:'1',ratio:'16:9',duration:6,startDate:'2026-05-24',rollDays:10,ddayEnabled:true,transforms:Object.fromEntries(slots.map(k=>[k,{zoom:1,panX:0,panY:0,fit:['main','background','cover'].includes(k)?'cover':'contain'}]))};
 let state=structuredClone(defaults),images={},selectedSlot='main',frame=0,time=state.duration,playing=false,lastTime=0,busy=false,abortExport=null;
 const audio=$('musicAudio');let audioUrl=null;
 const versions=Object.fromEntries(slots.map(k=>[k,0]));
@@ -17,13 +18,15 @@ function replayIntro(){const reduced=matchMedia('(prefers-reduced-motion: reduce
 $('replayDays').onclick=replayIntro;
 function updateSize(){canvas.width=WIDTH;canvas.height=HEIGHT;canvas.parentElement.style.setProperty('--canvas-ratio',WIDTH+'/'+HEIGHT);canvas.parentElement.style.setProperty('--ratio-number',WIDTH/HEIGHT);$('canvasSize').textContent=WIDTH+' × '+HEIGHT;const gif=exportSize(state.ratio,'gif');$('exportInfo').textContent='GIF: '+gif.join(' × ')+' · 15fps / MP4: '+WIDTH+' × '+HEIGHT+' · 30fps · '+state.duration+'초 (무음)'}
 function updateTransform(){const transform=state.transforms[selectedSlot];$('imageFit').value=transform.fit;for(const key of['zoom','panX','panY'])$(key).value=transform[key];$('zoomValue').value=Math.round(transform.zoom*100)+'%'}
-function bindUI(){for(const key of Object.keys(defaults)){const el=$(key);if(!el)continue;if(el.type==='checkbox')el.checked=state[key];else el.value=state[key]}updateSize();updateTransform();$('blurValue').value=state.blur+'px'}
+function updateColorUI(){for(const key of colorKeys){$(key+'Hex').value=state[key];$(key+'Hex').setCustomValidity('')}$('musicOpacityValue').value=state.musicOpacity+'%';$('railOpacityValue').value=state.railOpacity+'%'}
+function bindUI(){for(const key of Object.keys(defaults)){const el=$(key);if(!el)continue;if(el.type==='checkbox')el.checked=state[key];else el.value=state[key]}updateSize();updateTransform();$('blurValue').value=state.blur+'px';updateColorUI()}
 for(const key of Object.keys(defaults)){const el=$(key);if(!el)continue;el.addEventListener('input',()=>{
  if((key==='duration'||key==='rollDays')&&(!el.validity.valid||!el.value))return;
  if(key==='startDate'&&el.value&&!el.validity.valid)return;
  state[key]=el.type==='checkbox'?el.checked:(el.type==='range'||el.type==='number'?Number(el.value):el.value);
- if(key==='ratio'){setSize(state.ratio);updateSize()}if(key==='duration')updateSize();$('blurValue').value=state.blur+'px';finalScene();
+ if(key==='ratio'){setSize(state.ratio);updateSize()}if(key==='duration')updateSize();$('blurValue').value=state.blur+'px';updateColorUI();finalScene();
 })}
+for(const key of colorKeys)$(key+'Hex').oninput=e=>{const value=e.target.value,valid=/^#[0-9a-f]{6}$/i.test(value);e.target.setCustomValidity(valid?'':'#RRGGBB 형식으로 입력해주세요.');if(!valid)return;state[key]=value;$(key).value=value;finalScene()};
 $('imageFit').onchange=e=>{state.transforms[selectedSlot].fit=e.target.value;finalScene()};
 $('selectedSlot').onchange=e=>{selectedSlot=e.target.value;updateTransform()};
 for(const key of['zoom','panX','panY'])$(key).oninput=e=>{state.transforms[selectedSlot][key]=Number(e.target.value);updateTransform();finalScene()};

@@ -11,3 +11,7 @@ aside{background:#f6f6f9;border-radius:34px;padding:25px 24px 16px;border:1px so
 @media(max-width:760px){header{height:74px}.brand{font-size:14px;gap:5px}.brand-symbol{font-size:24px}.brand-edition{display:none}.export-actions button{font-size:11px;padding:9px}.workspace{padding:12px}.transport{flex-wrap:wrap;gap:9px}.transport .replay-button{padding:6px 11px;font-size:11px}.transport output{order:0}.slot-upload small{font-size:12px}.slot-upload .file-name{max-width:220px}.canvas-wrap{width:100%}}
 
 .audio-upload{padding:14px;background:#eae4f3;border:1px solid #d9ceeb;border-radius:14px;font-size:13px}.audio-upload input{display:block;width:100%;font-size:12px;margin-top:10px}.audio-upload span{display:block;margin-top:8px;font-size:11px;color:#8b8197;overflow-wrap:anywhere}.slot-upload .file-name{max-width:180px}.section-content .row .wide-button{font-size:12px;padding:10px 3px}
+
+.color-heading{font-size:14px;font-weight:600;margin:8px 0 14px}.color-heading:not(:first-child){padding-top:18px;border-top:1px solid var(--line)}.color-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.color-grid label{font-size:12px;line-height:1.6}.color-grid input[type=color]{display:block;width:100%;height:38px;margin-top:8px;padding:3px;border:1px solid #dfdfe7;border-radius:10px;background:#fff;cursor:pointer}
+
+.color-grid .color-hex{margin-top:6px!important;padding:7px 2px!important;font-size:11px!important;font-family:monospace!important;text-align:center;border-radius:8px!important}
