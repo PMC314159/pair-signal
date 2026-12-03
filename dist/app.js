@@ -3,7 +3,7 @@ import {formatTime,exportSize} from './model.js';
 import {todayInSeoul} from './days.js';
 const $=id=>document.getElementById(id),canvas=$('preview'),ctx=canvas.getContext('2d');
 const slots=['main','background','cover','media','avatar','reply'];
-const defaults={pair:'Midnight Hour',eyebrow:'EVERY MOMENT, WITH YOU',tagline:'같은 순간에 머무는 우리.',quote:'네가 있는 장면을\n가장 오래 기억할게.',reply:'나도, 너와 함께한\n모든 순간을.',songTitle:'Our favorite song',songArtist:'A soundtrack for us',credit:'',blur:28,resolution:'1',ratio:'16:9',duration:6,startDate:'2026-05-24',rollDays:10,ddayEnabled:true,transforms:Object.fromEntries(slots.map(k=>[k,{zoom:1,panX:0,panY:0}]))};
+const defaults={pair:'Midnight Hour',eyebrow:'EVERY MOMENT, WITH YOU',tagline:'같은 순간에 머무는 우리.',quote:'저를 떠나지 말아 주세요.',reply:'예.',songTitle:'Our favorite song',songArtist:'A soundtrack for us',credit:'',blur:28,resolution:'1',ratio:'16:9',duration:6,startDate:'2026-05-24',rollDays:10,ddayEnabled:true,transforms:Object.fromEntries(slots.map(k=>[k,{zoom:1,panX:0,panY:0,fit:k==='background'?'cover':'contain'}]))};
 let state=structuredClone(defaults),images={},selectedSlot='main',frame=0,time=state.duration,playing=false,lastTime=0,busy=false,abortExport=null;
 const audio=$('musicAudio');let audioUrl=null;
 const versions=Object.fromEntries(slots.map(k=>[k,0]));
@@ -13,9 +13,10 @@ function schedule(){if(!frame)frame=requestAnimationFrame(render)}
 function finalScene(){playing=false;lastTime=0;time=state.duration;schedule()}
 function togglePlay(){if(busy)return;if(playing){playing=false;lastTime=0}else{if(time>=state.duration)time=0;playing=true;lastTime=0}schedule()}
 $('play').onclick=togglePlay;$('previous').onclick=()=>{time=0;playing=false;lastTime=0;schedule()};$('next').onclick=finalScene;$('finalFrame').onclick=finalScene;
-$('replayDays').onclick=()=>{time=0;playing=true;lastTime=0;schedule()};
+function replayIntro(){const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;time=reduced?state.duration:0;playing=!reduced;lastTime=0;schedule()}
+$('replayDays').onclick=replayIntro;
 function updateSize(){canvas.width=WIDTH;canvas.height=HEIGHT;canvas.parentElement.style.setProperty('--canvas-ratio',WIDTH+'/'+HEIGHT);canvas.parentElement.style.setProperty('--ratio-number',WIDTH/HEIGHT);$('canvasSize').textContent=WIDTH+' × '+HEIGHT;const gif=exportSize(state.ratio,'gif');$('exportInfo').textContent='GIF: '+gif.join(' × ')+' · 15fps / MP4: '+WIDTH+' × '+HEIGHT+' · 30fps · '+state.duration+'초 (무음)'}
-function updateTransform(){const transform=state.transforms[selectedSlot];for(const key of['zoom','panX','panY'])$(key).value=transform[key];$('zoomValue').value=Math.round(transform.zoom*100)+'%'}
+function updateTransform(){const transform=state.transforms[selectedSlot];$('imageFit').value=transform.fit;for(const key of['zoom','panX','panY'])$(key).value=transform[key];$('zoomValue').value=Math.round(transform.zoom*100)+'%'}
 function bindUI(){for(const key of Object.keys(defaults)){const el=$(key);if(!el)continue;if(el.type==='checkbox')el.checked=state[key];else el.value=state[key]}updateSize();updateTransform();$('blurValue').value=state.blur+'px'}
 for(const key of Object.keys(defaults)){const el=$(key);if(!el)continue;el.addEventListener('input',()=>{
  if((key==='duration'||key==='rollDays')&&(!el.validity.valid||!el.value))return;
@@ -23,13 +24,14 @@ for(const key of Object.keys(defaults)){const el=$(key);if(!el)continue;el.addEv
  state[key]=el.type==='checkbox'?el.checked:(el.type==='range'||el.type==='number'?Number(el.value):el.value);
  if(key==='ratio'){setSize(state.ratio);updateSize()}if(key==='duration')updateSize();$('blurValue').value=state.blur+'px';finalScene();
 })}
+$('imageFit').onchange=e=>{state.transforms[selectedSlot].fit=e.target.value;finalScene()};
 $('selectedSlot').onchange=e=>{selectedSlot=e.target.value;updateTransform()};
 for(const key of['zoom','panX','panY'])$(key).oninput=e=>{state.transforms[selectedSlot][key]=Number(e.target.value);updateTransform();finalScene()};
-$('fitImage').onclick=()=>{state.transforms[selectedSlot]={zoom:1,panX:0,panY:0};updateTransform();finalScene()};
+$('fitImage').onclick=()=>{state.transforms[selectedSlot]={zoom:1,panX:0,panY:0,fit:state.transforms[selectedSlot].fit};updateTransform();finalScene()};
 function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),4500)}
 function loadFile(file,slot){if(!file||busy)return;if(!/^image\/(png|jpeg|webp|avif)$/.test(file.type)){toast('PNG, JPG, WebP 또는 AVIF 이미지를 선택해주세요.');return}if(file.size>20*1024*1024){toast('20MB 이하의 이미지를 선택해주세요.');return}
- const version=++versions[slot],url=URL.createObjectURL(file),next=new Image();next.onload=()=>{URL.revokeObjectURL(url);if(version!==versions[slot])return;images[slot]=next;state.transforms[slot]={zoom:1,panX:0,panY:0};selectedSlot=slot;$('selectedSlot').value=slot;updateTransform();$('fileInfo-'+slot).textContent=file.name;
- const thumb=document.createElement('canvas');thumb.width=96;thumb.height=72;thumb.getContext('2d').drawImage(next,0,0,96,72);$('thumb-'+slot).src=thumb.toDataURL();finalScene();toast('선택한 칸의 일러스트를 바꿨어요.')};next.onerror=()=>{URL.revokeObjectURL(url);toast('이미지를 읽을 수 없어요.')};next.src=url;
+ const version=++versions[slot],url=URL.createObjectURL(file),next=new Image();next.onload=()=>{URL.revokeObjectURL(url);if(version!==versions[slot])return;images[slot]=next;state.transforms[slot]={zoom:1,panX:0,panY:0,fit:slot==='background'?'cover':'contain'};selectedSlot=slot;$('selectedSlot').value=slot;updateTransform();$('fileInfo-'+slot).textContent=file.name+' · '+next.naturalWidth+' × '+next.naturalHeight;
+ const thumb=document.createElement('canvas');thumb.width=96;thumb.height=72;const ts=Math.min(96/next.naturalWidth,72/next.naturalHeight),tw=next.naturalWidth*ts,th=next.naturalHeight*ts;thumb.getContext('2d').drawImage(next,(96-tw)/2,(72-th)/2,tw,th);$('thumb-'+slot).src=thumb.toDataURL();replayIntro();toast('선택한 칸의 일러스트를 바꿨어요.')};next.onerror=()=>{URL.revokeObjectURL(url);toast('이미지를 읽을 수 없어요.')};next.src=url;
 }
 for(const slot of slots){$('upload-'+slot).onchange=e=>loadFile(e.target.files[0],slot);const zone=$('dropzone-'+slot);for(const event of['dragenter','dragover'])zone.addEventListener(event,e=>{e.preventDefault();zone.classList.add('drag')});for(const event of['dragleave','drop'])zone.addEventListener(event,e=>{e.preventDefault();zone.classList.remove('drag')});zone.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0],slot))}
 $('audioFile').onchange=e=>{if(busy)return;const file=e.target.files[0];if(!file)return;if(file.size>50*1024*1024){toast('50MB 이하의 음원을 선택해주세요.');return}audio.pause();if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(file);audio.src=audioUrl;audio.load();$('audioInfo').textContent=file.name;schedule()};
@@ -60,4 +62,4 @@ async function encodeMp4(out,draw,check,onProgress,duration){
  const encoder=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),error:e=>failure=e});
  try{encoder.configure(config);const fps=30,total=Math.max(2,Math.round(duration*fps));for(let i=0;i<total;i++){check();if(failure)throw failure;draw(i/(total-1)*duration);const f=new VideoFrame(out,{timestamp:Math.round(i*duration*1_000_000/total),duration:Math.round(duration*1_000_000/total)});try{encoder.encode(f,{keyFrame:i%60===0})}finally{f.close()}if(i%10===9){await encoder.flush();await yieldUI()}onProgress((i+1)/total,'MP4 생성 중')}await encoder.flush();check();if(failure)throw failure;muxer.finalize();saveBlob(new Blob([target.buffer],{type:'video/mp4'}),'mp4')}finally{if(encoder.state!=='closed')encoder.close()}}
 $('download').onclick=()=>exportFile('png');$('exportGif').onclick=()=>exportFile('gif');$('exportMp4').onclick=()=>exportFile('mp4');$('cancelExport').onclick=()=>abortExport?.abort();
-bindUI();document.fonts.ready.then(schedule);
+bindUI();document.fonts.ready.then(replayIntro);

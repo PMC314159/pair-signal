@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import {todayInSeoul,dayDifference,rollingDay,formatDay} from '../dist/days.js';
 import {sceneLayout} from '../dist/layout.js';
 import {RATIOS} from '../dist/model.js';
+import {imagePlacement} from '../dist/image-layout.js';
+
+test('contain preserves the whole bitmap for tall and wide uploads without changing its ratio',()=>{
+ const rect={x:100,y:80,w:1200,h:640};
+ for(const [w,h]of[[300,1600],[2000,500],[1200,640]]){
+  const p=imagePlacement(w,h,rect,{zoom:1,fit:'contain'});
+  assert.ok(Math.abs(p.w/p.h-w/h)<1e-9);
+  assert.ok(p.x>=rect.x&&p.y>=rect.y&&p.x+p.w<=rect.x+rect.w+.01&&p.y+p.h<=rect.y+rect.h+.01);
+ }
+ const crop=imagePlacement(300,1600,rect,{zoom:1,fit:'cover'});
+ assert.ok(crop.w>=rect.w&&crop.h>=rect.h);
+ const moved=imagePlacement(300,1600,rect,{zoom:1,fit:'contain',panX:31,panY:-18});
+ const base=imagePlacement(300,1600,rect,{zoom:1,fit:'contain'});
+ assert.equal(moved.x-base.x,31);assert.equal(moved.y-base.y,-18);
+});
 
 test('D-day uses calendar days and Korean midnight, including leap years',()=>{
  assert.equal(todayInSeoul(new Date('2026-12-02T14:59:59Z')),'2026-12-02');
