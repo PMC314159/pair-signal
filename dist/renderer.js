@@ -22,7 +22,6 @@ function captions(c,s,phase){const u=WIDTH/1600,pairLines=splitLines(s.pair);let
  let pairSize=fitLines(c,pairLines,s.typeSize*u,maxWidth),height=pairLines.length*pairSize*1.08;const factor=Math.min(1,Math.max(40,HEIGHT-293*u)/Math.max(1,height));pairSize*=factor;height*=factor;
  let top=HEIGHT-118*u-height;if(s.layout==='focus')top=Math.min(HEIGHT-118*u-height,HEIGHT*.22);else if(s.layout==='track')top=Math.max(175*u,(HEIGHT-height)/2);
  paintLines(c,splitLines(revealText(s.pair,(phase-1.5)/1.7)),x,top+pairSize*.82,pairSize,pairSize*1.08,textStyle(s,'pair'));
- if(s.namesEnabled){const names=[s.nameA,s.nameB].filter(Boolean).join('  ×  '),nameLines=splitLines(names),nameSize=fitLines(c,nameLines,33*u,WIDTH-130*u,700),p=motion(phase,3.4,0,-90*u);paintLines(c,nameLines,65*u,92*u+p.dy,nameSize,nameSize*1.25,textStyle(s,'name'),700,p.alpha)}
 }
 function label(c,value,x,y,size=20,color='#fff',max=1400,align='left'){c.save();c.textAlign=align;c.font=fitted(c,value,size,max,500);c.fillStyle=color;c.shadowColor='#0008';c.shadowBlur=4;c.fillText(value,x,y);c.restore()}
 function colorBox(c,s,box,time,delay,fromX,fromY,selected){const p=motion(time,delay,fromX,fromY);if(!p.alpha)return;const x=box.x+p.dx,y=box.y+p.dy;c.save();c.globalAlpha=p.alpha;c.beginPath();c.rect(x,y,box.w,box.h);c.clip();c.filter=`blur(${box.blur||0}px)`;c.drawImage(original,0,0);c.restore();c.save();c.globalAlpha=p.alpha;c.strokeStyle='#fffffff0';c.lineWidth=2;c.strokeRect(x,y,box.w,box.h);const handle=selected?11:8;for(const [a,b]of[[x,y],[x+box.w,y],[x,y+box.h],[x+box.w,y+box.h]]){c.fillStyle='#fff';c.fillRect(a-handle/2,b-handle/2,handle,handle)}c.restore()}
@@ -35,7 +34,6 @@ export function playerIcon(c,kind,x,y,u=1){c.save();c.translate(x,y);c.scale(u,u
 export function renderScene(c,s,image,time=s.duration,{editing=false,selectedBox=0,playing=false}={}){background(s,image);c.clearRect(0,0,WIDTH,HEIGHT);c.drawImage(mono,0,0);const u=WIDTH/1600,phase=time/s.duration*6;
  s.boxes.forEach((b,i)=>{if(b.enabled)colorBox(c,s,b,phase,.15+(i/Math.max(1,s.boxes.length))*.85,-650*u,0,editing&&selectedBox===i)});
  captions(c,s,phase);
- if(s.date)label(c,s.date.replaceAll('-','. '),WIDTH-32*u,48*u,23*u,'#fff',350*u,'right');
  const p=playback(s,time),g=playerGeometry();
  for(const [kind,x]of[['previous',80],[playing?'pause':'play',150],['next',220]])playerIcon(c,kind,x*u,g.controlsY,u);
  const timer=s.timeDisplay==='remaining'?'-'+formatTime(p.remaining):formatTime(p.elapsed);label(c,timer+' / '+formatTime(p.total),275*u,g.controlsY+7*u,22*u,'#fff',550*u);
