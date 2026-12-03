@@ -53,6 +53,9 @@ test('every ratio keeps all independent illustrations and D-day inside the frame
  for(const [ratio,[w,h]]of Object.entries(RATIOS)){
   const l=sceneLayout(w,h),f=l.frame;
   assert.equal(l.cover.w,l.cover.h,ratio+' square album cover');
+  assert.equal(l.music.w,l.days.w,ratio+' matching music and D-day widths');
+  assert.equal(l.music.w,l.quote.w,ratio+' matching dialogue width');
+  if(!l.compact){assert.equal(l.music.x,l.days.x);assert.equal(l.music.x,l.quote.x)}
   const top=l.cover.y-l.music.y,left=l.cover.x-l.music.x,right=l.music.x+l.music.w-l.cover.x-l.cover.w;
   assert.ok(Math.abs(top-left)<1e-8&&Math.abs(left-right)<1e-8,ratio+' equal album gutters');
   assert.ok(l.days.h<=86*l.u,ratio+' compact D-day');

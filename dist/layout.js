@@ -9,8 +9,8 @@ export function sceneLayout(width,height){
  const music={x:compact?side.x+(side.w*.43-musicWidth)/2:side.x+(side.w-musicWidth)/2,y:side.y,w:musicWidth,h:musicWidth+128*u};
  const albumSize=music.w-28*u;
  const cover={x:music.x+(music.w-albumSize)/2,y:music.y+14*u,w:albumSize,h:albumSize};
- const days=compact?{x:side.x+side.w*.47,y:side.y,w:side.w*.53,h:82*u}:{x:side.x,y:music.y+music.h+14*u,w:side.w,h:86*u};
- const quote=compact?{x:days.x,y:days.y+days.h+14*u,w:days.w,h:112*u}:{x:side.x,y:days.y+days.h+14*u,w:side.w,h:112*u};
+ const days=compact?{x:side.x+side.w*.47+(side.w*.53-music.w)/2,y:side.y,w:music.w,h:82*u}:{x:music.x,y:music.y+music.h+14*u,w:music.w,h:86*u};
+ const quote={x:days.x,y:days.y+days.h+14*u,w:days.w,h:112*u};
  const media={x:quote.x+12*u,y:quote.y+14*u,w:30*u,h:30*u};
  const reply={x:quote.x+quote.w-42*u,y:quote.y+64*u,w:30*u,h:30*u};
  const caption={x:frame.x+102*u,y:compact?side.y-6*u:frame.y+frame.h-26*u,w:compact?frame.w-128*u:frame.w-416*u,h:52*u};
