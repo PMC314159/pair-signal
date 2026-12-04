@@ -1,5 +1,0 @@
-export const RATIOS={'16:9':[1600,900],'4:3':[1200,900],'1:1':[1000,1000],'3:4':[900,1200],'9:16':[900,1600]};
-export function parseTime(value){const parts=String(value).trim().split(':');if(parts.length>3||parts.some(p=>!/^\d+(\.\d+)?$/.test(p)))return NaN;if(parts.slice(1).some(p=>Number(p)>=60))return NaN;return parts.reduce((seconds,p)=>seconds*60+Number(p),0)}
-export function formatTime(value){value=Math.max(0,Math.floor(value));const h=Math.floor(value/3600),m=Math.floor(value%3600/60),s=value%60;return(h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(s).padStart(2,'0')}
-export function playback(s,t){const total=Math.max(.01,parseTime(s.totalTime)||.01),start=parseTime(s.startTime)||0,elapsed=Math.max(0,Math.min(total,start+t));return{total,elapsed,remaining:total-elapsed,progress:elapsed/total}}
-export function exportSize(ratio,format,scale=1){const [w,h]=RATIOS[ratio]||RATIOS['16:9'];const f=format==='gif'?Math.min(1,800/Math.max(w,h)):format==='png'?scale:1;return[Math.round(w*f/2)*2,Math.round(h*f/2)*2]}

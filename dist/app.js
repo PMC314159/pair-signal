@@ -1,68 +1,714 @@
-import {WIDTH,HEIGHT,setSize,renderScene,playerGeometry} from './renderer.js?v=20261203-title-2';
-import {formatTime,exportSize} from './model.js';
-import {todayInSeoul} from './days.js';
-const $=id=>document.getElementById(id),canvas=$('preview'),ctx=canvas.getContext('2d');
-const colorKeys=["musicCardColor","musicTextColor","musicAccentColor","railCircleColor","railIconColor","railAccentColor"];
-const slots=['main','background','cover','media','avatar','reply'];
-const defaults={pair:'Midnight Hour',eyebrow:'EVERY MOMENT, WITH YOU',quote:'저를 떠나지 말아 주세요.',reply:'예.',songTitle:'Our favorite song',songArtist:'A soundtrack for us',credit:'',musicCardColor:'#ffffff',musicTextColor:'#34323a',musicAccentColor:'#9b75ee',musicOpacity:58,railCircleColor:'#ffffff',railIconColor:'#7c7782',railAccentColor:'#9b75ee',railOpacity:94,blur:28,resolution:'1',ratio:'16:9',duration:6,startDate:'2026-05-24',rollDays:10,ddayEnabled:true,transforms:Object.fromEntries(slots.map(k=>[k,{zoom:1,panX:0,panY:0,fit:['main','background','cover'].includes(k)?'cover':'contain'}]))};
-let state=structuredClone(defaults),images={},selectedSlot='main',frame=0,time=state.duration,playing=false,lastTime=0,busy=false,abortExport=null;
-const audio=$('musicAudio');let audioUrl=null;
-const versions=Object.fromEntries(slots.map(k=>[k,0]));
-const lockIds=['download','exportGif','exportMp4','play','previous','next','finalFrame','replayDays','musicToggle','musicBack','musicForward'];
-function render(now){frame=0;if(playing){if(lastTime)time=Math.min(state.duration,time+(now-lastTime)/1000);lastTime=now;if(time>=state.duration){playing=false;lastTime=0}}state.today=todayInSeoul();state.musicTime=audio.currentTime||0;state.musicDuration=Number.isFinite(audio.duration)?audio.duration:228;state.musicPlaying=!audio.paused;$('musicToggle').textContent=audio.paused?'음악 재생':'일시정지';renderScene(ctx,state,images,time,{playing});$('timecode').value=formatTime(time)+' / '+formatTime(state.duration);$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l14 8-14 8z"/></svg>';$('play').setAttribute('aria-label',playing?'애니메이션 일시 정지':'애니메이션 재생');if(playing||!audio.paused)schedule()}
-function schedule(){if(!frame)frame=requestAnimationFrame(render)}
-function finalScene(){playing=false;lastTime=0;time=state.duration;schedule()}
-function togglePlay(){if(busy)return;if(playing){playing=false;lastTime=0}else{if(time>=state.duration)time=0;playing=true;lastTime=0}schedule()}
-$('play').onclick=togglePlay;$('previous').onclick=()=>{time=0;playing=false;lastTime=0;schedule()};$('next').onclick=finalScene;$('finalFrame').onclick=finalScene;
-function replayIntro(){const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;time=reduced?state.duration:0;playing=!reduced;lastTime=0;schedule()}
-$('replayDays').onclick=replayIntro;
-function updateSize(){canvas.width=WIDTH;canvas.height=HEIGHT;canvas.parentElement.style.setProperty('--canvas-ratio',WIDTH+'/'+HEIGHT);canvas.parentElement.style.setProperty('--ratio-number',WIDTH/HEIGHT);$('canvasSize').textContent=WIDTH+' × '+HEIGHT;const gif=exportSize(state.ratio,'gif');$('exportInfo').textContent='GIF: '+gif.join(' × ')+' · 15fps / MP4: '+WIDTH+' × '+HEIGHT+' · 30fps · '+state.duration+'초 (무음)'}
-function updateTransform(){const transform=state.transforms[selectedSlot];$('imageFit').value=transform.fit;for(const key of['zoom','panX','panY'])$(key).value=transform[key];$('zoomValue').value=Math.round(transform.zoom*100)+'%'}
-function updateColorUI(){for(const key of colorKeys){$(key+'Hex').value=state[key];$(key+'Hex').setCustomValidity('')}$('musicOpacityValue').value=state.musicOpacity+'%';$('railOpacityValue').value=state.railOpacity+'%'}
-function bindUI(){for(const key of Object.keys(defaults)){const el=$(key);if(!el)continue;if(el.type==='checkbox')el.checked=state[key];else el.value=state[key]}updateSize();updateTransform();$('blurValue').value=state.blur+'px';updateColorUI()}
-for(const key of Object.keys(defaults)){const el=$(key);if(!el)continue;el.addEventListener('input',()=>{
- if((key==='duration'||key==='rollDays')&&(!el.validity.valid||!el.value))return;
- if(key==='startDate'&&el.value&&!el.validity.valid)return;
- state[key]=el.type==='checkbox'?el.checked:(el.type==='range'||el.type==='number'?Number(el.value):el.value);
- if(key==='ratio'){setSize(state.ratio);updateSize()}if(key==='duration')updateSize();$('blurValue').value=state.blur+'px';updateColorUI();finalScene();
-})}
-for(const key of colorKeys)$(key+'Hex').oninput=e=>{const value=e.target.value,valid=/^#[0-9a-f]{6}$/i.test(value);e.target.setCustomValidity(valid?'':'#RRGGBB 형식으로 입력해주세요.');if(!valid)return;state[key]=value;$(key).value=value;finalScene()};
-$('imageFit').onchange=e=>{state.transforms[selectedSlot].fit=e.target.value;finalScene()};
-$('selectedSlot').onchange=e=>{selectedSlot=e.target.value;updateTransform()};
-for(const key of['zoom','panX','panY'])$(key).oninput=e=>{state.transforms[selectedSlot][key]=Number(e.target.value);updateTransform();finalScene()};
-$('fitImage').onclick=()=>{state.transforms[selectedSlot]={zoom:1,panX:0,panY:0,fit:state.transforms[selectedSlot].fit};updateTransform();finalScene()};
-function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),4500)}
-function loadFile(file,slot){if(!file||busy)return;if(!/^image\/(png|jpeg|webp|avif)$/.test(file.type)){toast('PNG, JPG, WebP 또는 AVIF 이미지를 선택해주세요.');return}if(file.size>20*1024*1024){toast('20MB 이하의 이미지를 선택해주세요.');return}
- const version=++versions[slot],url=URL.createObjectURL(file),next=new Image();next.onload=()=>{URL.revokeObjectURL(url);if(version!==versions[slot])return;images[slot]=next;state.transforms[slot]={zoom:1,panX:0,panY:0,fit:['main','background','cover'].includes(slot)?'cover':'contain'};selectedSlot=slot;$('selectedSlot').value=slot;updateTransform();$('fileInfo-'+slot).textContent=file.name+' · '+next.naturalWidth+' × '+next.naturalHeight;
- const thumb=document.createElement('canvas');thumb.width=96;thumb.height=72;const ts=Math.min(96/next.naturalWidth,72/next.naturalHeight),tw=next.naturalWidth*ts,th=next.naturalHeight*ts;thumb.getContext('2d').drawImage(next,(96-tw)/2,(72-th)/2,tw,th);$('thumb-'+slot).src=thumb.toDataURL();replayIntro();toast('선택한 칸의 일러스트를 바꿨어요.')};next.onerror=()=>{URL.revokeObjectURL(url);toast('이미지를 읽을 수 없어요.')};next.src=url;
+'use strict';
+/* =========================================================
+   Pair Studio — 페어틀 메이커
+   데이터(state) → 미리보기 카드 렌더 / 편집창 렌더
+   ========================================================= */
+
+const STORE_KEY = 'pair-studio:v2';
+const CARD_W = 1920;
+const CARD_H = 1080;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const img = () => ({ src: '', x: 0, y: 0, s: 1 });
+
+/* ---------- 기본 내용 (예시) ---------- */
+function defaults() {
+  return {
+    theme: 'cream',
+    accent: '#ff3ea5',
+    bg: { img: img(), blur: 28, dim: 35 },
+    main: {
+      img: img(),
+      pairName: '자정의 시간',
+      pairEn: 'Midnight Hour',
+      tagline: '한 사람이 된 이데아에게, 당신을 사랑하게 된 피그말리온으로부터.',
+      dialogue: '제 옆을 떠나지 말아주세요. / 예.',
+      anniv: '2026.01.11',
+      dday: '',
+    },
+    a: { img: img(), name: '이자헌', role: '백일몽주식회사 현장탐사팀 D조 조장', birth: '01.02' },
+    b: { img: img(), name: '정희솔', role: '현장탐사팀 D조 대리 · 비공식적 어둠', birth: '05.13' },
+    music: { img: img(), title: 'About You', artist: 'The 1975', length: '05:26' },
+    media: { img: img(), label: 'Media', caption: 'ALL BECAUSE OF YOU.' },
+    keywords: ['#자정의시간', '#백일몽', '#파각', '#이데아', '#현상', '#갈라테이아', '#피그말리온', '#ProfileShot', '#SilhouetteShot'],
+    meta: { studio: 'Pair Studio', page: '01', sideText: 'pair-signal.vercel.app', madeBy: '@your_id', illust: '@illustrator', credit: 'your name' },
+  };
 }
-for(const slot of slots){$('upload-'+slot).onchange=e=>loadFile(e.target.files[0],slot);const zone=$('dropzone-'+slot);for(const event of['dragenter','dragover'])zone.addEventListener(event,e=>{e.preventDefault();zone.classList.add('drag')});for(const event of['dragleave','drop'])zone.addEventListener(event,e=>{e.preventDefault();zone.classList.remove('drag')});zone.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0],slot))}
-$('audioFile').onchange=e=>{if(busy)return;const file=e.target.files[0];if(!file)return;if(file.size>50*1024*1024){toast('50MB 이하의 음원을 선택해주세요.');return}audio.pause();if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(file);audio.src=audioUrl;audio.load();$('audioInfo').textContent=file.name;schedule()};
-$('musicToggle').onclick=async()=>{if(busy)return;if(!audio.src){toast('음원을 선택하면 음악을 재생할 수 있어요.');return}if(audio.paused){try{await audio.play()}catch{toast('음원을 재생할 수 없어요. 다른 형식으로 시도해주세요.')}}else audio.pause();schedule()};
-$('musicBack').onclick=()=>{if(audio.src){audio.currentTime=0;schedule()}};$('musicForward').onclick=()=>{if(Number.isFinite(audio.duration)){audio.currentTime=audio.duration;audio.pause();schedule()}};
-for(const event of['loadedmetadata','timeupdate','play','pause','ended'])audio.addEventListener(event,()=>{if(!busy)schedule()});audio.addEventListener('error',()=>toast('지원하지 않는 음원이에요. 다른 파일로 시도해주세요.'));
-function point(e){const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/WIDTH,r.height/HEIGHT);return{x:(e.clientX-r.left-(r.width-WIDTH*scale)/2)/scale,y:(e.clientY-r.top-(r.height-HEIGHT*scale)/2)/scale}}
-canvas.onpointerdown=e=>{if(busy)return;const p=point(e),g=playerGeometry();if(Math.abs(p.y-g.musicBar.y)<15*g.u&&p.x>=g.musicBar.left&&p.x<=g.musicBar.right&&Number.isFinite(audio.duration)){audio.currentTime=(p.x-g.musicBar.left)/(g.musicBar.right-g.musicBar.left)*audio.duration;schedule();return}for(const b of g.musicButtons)if(Math.hypot(p.x-b.x,p.y-b.y)<24*g.u){$(b.id).click();return}if(p.x>=g.rail.x&&p.x<=g.rail.x+g.rail.w){const item=Math.round((p.y-g.rail.y-90*g.u)/(59*g.u));selectedSlot=['main','avatar','cover','media'][Math.max(0,Math.min(3,item))];$('selectedSlot').value=selectedSlot;updateTransform();return}};
-$('reset').onclick=()=>{if(!confirm('일러스트와 편집 설정을 초기화할까요?'))return;audio.pause();audio.removeAttribute('src');audio.load();if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=null}$('audioFile').value='';$('audioInfo').textContent='MP3 · WAV · M4A · OGG, 최대 50MB';for(const slot of slots){versions[slot]++;images[slot]=null;$('upload-'+slot).value='';$('fileInfo-'+slot).textContent='선택한 이미지 없음';$('thumb-'+slot).removeAttribute('src')}state=structuredClone(defaults);setSize(state.ratio);for(const id of['duration','rollDays'])$(id).setCustomValidity('');bindUI();finalScene()};
-// Refresh the final D-day automatically when the calendar changes, including a resumed tab.
-setInterval(()=>{if(!busy&&state.today!==todayInSeoul())schedule()},60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)schedule()});
-function saveBlob(blob,ext){const url=URL.createObjectURL(blob),a=document.createElement('a');a.download=(state.pair||'pair-signal').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')+'.'+ext;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-function progress(value,label){$('progress').value=value;$('exportStatus').textContent=label+' '+Math.round(value*100)+'%'}
-const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
-async function exportFile(format){if(busy)return;busy=true;abortExport=new AbortController();const signal=abortExport.signal,check=()=>{if(signal.aborted)throw new DOMException('취소됨','AbortError')};playing=false;lastTime=0;audio.pause();document.querySelector('aside').inert=true;for(const id of lockIds)$(id).disabled=true;$('exportProgress').hidden=false;progress(0,format.toUpperCase()+' 생성 중');
- try{await document.fonts.ready;check();const out=document.createElement('canvas');const [width,height]=exportSize(state.ratio,format,Number(state.resolution));out.width=width;out.height=height;const c=out.getContext('2d',{willReadFrequently:format==='gif'}),snapshot={...structuredClone(state),today:todayInSeoul()},snapshotImages={...images};const draw=t=>{c.setTransform(width/WIDTH,0,0,width/WIDTH,0,0);renderScene(c,snapshot,snapshotImages,t,{playing:format!=='png'&&t<snapshot.duration})};
- if(format==='png'){draw(snapshot.duration);const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(Error('PNG 생성 실패')),'image/png'));check();saveBlob(blob,'png')}
- else if(format==='gif'){const {GIFEncoder,quantize,applyPalette}=await import('./vendor/gifenc.mjs');const gif=GIFEncoder(),fps=15,frames=Math.max(2,Math.round(snapshot.duration*15));for(let i=0;i<frames;i++){check();const t=i/(frames-1)*snapshot.duration;draw(t);const rgba=c.getImageData(0,0,out.width,out.height).data,palette=quantize(rgba,256);gif.writeFrame(applyPalette(rgba,palette),out.width,out.height,{palette,delay:(Math.round((i+1)*snapshot.duration*100/frames)-Math.round(i*snapshot.duration*100/frames))*10,repeat:0,dispose:1});progress((i+1)/frames,'GIF 생성 중');await yieldUI()}gif.finish();check();saveBlob(new Blob([gif.bytes()],{type:'image/gif'}),'gif')}
- else{await encodeMp4(out,draw,check,progress,snapshot.duration);}
- progress(1,'저장 완료');toast(format.toUpperCase()+' 파일을 저장했어요.');
- }catch(e){if(e.name==='AbortError')toast('저장을 취소했어요.');else{toast(e.message||'파일 생성에 실패했어요. 다시 시도해주세요.');console.error(e)}}finally{busy=false;abortExport=null;document.querySelector('aside').inert=false;for(const id of lockIds)$(id).disabled=false;$('exportProgress').hidden=true;finalScene()}}
-async function encodeMp4(out,draw,check,onProgress,duration){
- if(!window.VideoEncoder||!window.VideoFrame)throw Error('이 브라우저는 MP4 인코딩을 지원하지 않아요. 최신 Chrome 또는 Edge에서 열어주세요.');
- const config={codec:'avc1.420033',width:out.width,height:out.height,bitrate:8_000_000,framerate:30,avc:{format:'avc'}};
- if(!(await VideoEncoder.isConfigSupported(config)).supported)throw Error('이 환경에서는 H.264 MP4 저장을 지원하지 않아요. Chrome 또는 Edge에서 시도해주세요.');
- const {Muxer,ArrayBufferTarget}=await import('./vendor/mp4-muxer.mjs'),target=new ArrayBufferTarget(),muxer=new Muxer({target,video:{codec:'avc',width:out.width,height:out.height},fastStart:'in-memory',firstTimestampBehavior:'offset'});let failure=null;
- const encoder=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),error:e=>failure=e});
- try{encoder.configure(config);const fps=30,total=Math.max(2,Math.round(duration*fps));for(let i=0;i<total;i++){check();if(failure)throw failure;draw(i/(total-1)*duration);const f=new VideoFrame(out,{timestamp:Math.round(i*duration*1_000_000/total),duration:Math.round(duration*1_000_000/total)});try{encoder.encode(f,{keyFrame:i%60===0})}finally{f.close()}if(i%10===9){await encoder.flush();await yieldUI()}onProgress((i+1)/total,'MP4 생성 중')}await encoder.flush();check();if(failure)throw failure;muxer.finalize();saveBlob(new Blob([target.buffer],{type:'video/mp4'}),'mp4')}finally{if(encoder.state!=='closed')encoder.close()}}
-$('download').onclick=()=>exportFile('png');$('exportGif').onclick=()=>exportFile('gif');$('exportMp4').onclick=()=>exportFile('mp4');$('cancelExport').onclick=()=>abortExport?.abort();
-bindUI();document.fonts.ready.then(replayIntro);
+
+const THEMES = [
+  { id: 'cream', name: '크림 핑크', c: '#f3eee8' },
+  { id: 'lilac', name: '라일락', c: '#e9e4f1' },
+  { id: 'midnight', name: '미드나잇', c: '#1d1c30' },
+  { id: 'mono', name: '모노', c: '#ebebea' },
+];
+const ACCENTS = ['#ff3ea5', '#ff6a3d', '#ffc531', '#2ec27e', '#3d8bff', '#8b5cf6', '#1e1a19'];
+
+/* ---------- state ---------- */
+function deepMerge(base, over) {
+  if (Array.isArray(base)) return Array.isArray(over) ? over : base;
+  if (base && typeof base === 'object') {
+    const out = { ...base };
+    if (over && typeof over === 'object') for (const k of Object.keys(over)) out[k] = k in base ? deepMerge(base[k], over[k]) : over[k];
+    return out;
+  }
+  return over === undefined ? base : over;
+}
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    return raw ? deepMerge(defaults(), JSON.parse(raw)) : null;
+  } catch { return null; }
+}
+let state = loadLocal() || defaults();
+
+const get = (p, o = state) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+function set(p, v) {
+  const ks = p.split('.');
+  let o = state;
+  for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]];
+  o[ks[ks.length - 1]] = v;
+}
+
+let saveTimer, warnedQuota = false;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    catch {
+      if (!warnedQuota) { toast('이미지가 커서 자동 저장이 안 돼요. "작업 저장"으로 파일을 받아 두세요.'); warnedQuota = true; }
+    }
+  }, 500);
+}
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tf = (o, boost = 1) => `translate(${o.x}%, ${o.y}%) scale(${(o.s * boost).toFixed(4)})`;
+function readableOn(hex) {
+  const m = /^#?([\da-f]{6})$/i.exec(hex || '');
+  if (!m) return '#fff';
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#1b1a17' : '#ffffff';
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------- icons ---------- */
+const sv = (d, n = 18, extra = '') => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const ICON = {
+  image: (n) => sv('<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>', n),
+  heart: (n) => sv('<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>', n, 'fill="currentColor"'),
+  star: (n) => sv('<path d="m12 2 3 6.6 7.2.7-5.4 4.9 1.6 7.1L12 17.6l-6.4 3.7 1.6-7.1L1.8 9.3 9 8.6Z"/>', n, 'fill="currentColor" stroke="none"'),
+  grid: (n) => sv('<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>', n),
+  layers: (n) => sv('<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>', n),
+  home: (n) => sv('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>', n),
+  camera: (n) => sv('<path d="M3 8a2 2 0 0 1 2-2h2l2-3h6l2 3h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="4"/>', n),
+  bookmark: (n) => sv('<path d="M6 3h12v18l-6-4-6 4Z"/>', n),
+  globe: (n) => sv('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20"/>', n),
+  play: (n) => sv('<path d="M7 4v16l13-8Z"/>', n, 'fill="currentColor"'),
+  pause: (n) => sv('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>', n, 'fill="currentColor" stroke="none"'),
+  next: (n) => sv('<path d="M5 4v16l11-8Z"/><path d="M19 5v14"/>', n, 'fill="currentColor"'),
+  prev: (n) => sv('<path d="M19 4v16L8 12Z"/><path d="M5 5v14"/>', n, 'fill="currentColor"'),
+  volume: (n) => sv('<path d="M11 5 6 9H2v6h4l5 4Z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>', n),
+  search: (n) => sv('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>', n),
+  gear: (n) => sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>', n),
+  cc: (n) => sv('<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/>', n),
+  pip: (n) => sv('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/>', n),
+  full: (n) => sv('<path d="M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5"/>', n),
+  mail: (n) => sv('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', n),
+  clock: (n) => sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', n),
+  spark: (n) => sv('<path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l3.5 3.5M15.5 15.5 19 19M5 19l3.5-3.5M15.5 8.5 19 5"/>', n),
+  send: (n) => sv('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>', n),
+  chev: (n) => sv('<path d="m9 6 6 6-6 6"/>', n),
+};
+
+/* =========================================================
+   카드 렌더
+   ========================================================= */
+function ph(path, cls = '', opts = {}) {
+  const o = get(path);
+  const has = o && o.src;
+  const editable = opts.static ? '' : 'editable';
+  const boost = opts.boost || 1;
+  const style = has ? `transform:${tf(o, boost)};${opts.imgStyle || ''}` : '';
+  return `<div class="ph ${cls} ${has ? '' : 'empty'} ${editable}" data-img="${path}" data-boost="${boost}">${
+    has
+      ? `<img src="${o.src}" style="${style}" alt="" draggable="false">`
+      : opts.static ? '' : `<div class="ph-hint no-export"><div>${ICON.image(opts.hint === '' ? 18 : 22)}${esc(opts.hint ?? '클릭해서 업로드')}</div></div>`
+  }</div>`;
+}
+const nl = (s) => esc(s);
+
+function bgHTML() {
+  const b = state.bg;
+  if (b.img.src) {
+    return `<div class="pc-bg">${ph('bg.img', '', { static: true, boost: 1 + b.blur / 250, imgStyle: `filter:blur(${b.blur}px)` })}<div class="dim" style="opacity:${b.dim / 100}"></div></div>`;
+  }
+  return `<div class="pc-bg"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="blob b4"></i></div>`;
+}
+
+function ddayText() {
+  const m = state.main;
+  if (m.dday && m.dday.trim()) return m.dday;
+  const p = /^(\d{4})\D(\d{1,2})\D(\d{1,2})/.exec(m.anniv || '');
+  if (!p) return '';
+  const kst = new Date(Date.now() + 9 * 3600e3);
+  const today = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate());
+  const n = Math.round((today - Date.UTC(+p[1], +p[2] - 1, +p[3])) / 864e5);
+  return n >= 0 ? `D+${n}` : `D-${-n}`;
+}
+
+const initial = (n) => (n || '').trim().charAt(0);
+const STRIPES = `<svg width="40" height="28" viewBox="0 0 40 28" fill="currentColor"><path d="M10 0h8L8 28H0Z"/><path d="M21 0h8L19 28h-8Z"/><path d="M32 0h8L30 28h-8Z"/></svg>`;
+
+function heroHTML() {
+  const m = state.main, a = state.a, b = state.b, kw = state.keywords;
+  const chips = [kw.slice(0, 2), kw.slice(2, 4)];
+  const pos = [{ right: '40px', top: '38%' }, { right: '150px', top: '49%' }];
+  return `
+  <section class="pc-hero">
+    ${ph('main.img', '', { hint: '메인 일러스트 업로드' })}
+    <div class="shade"></div>
+    ${a.name ? `<div class="ov pc-edge l">${ICON.prev(14)}${ICON.prev(14)}<span>${esc(a.name)}</span></div>` : ''}
+    ${b.name ? `<div class="ov pc-edge r"><span>${esc(b.name)}</span>${ICON.next(14)}${ICON.next(14)}</div>` : ''}
+    <div class="ov pc-notch"><div class="in">${ICON.heart(16)}<span>${esc(initial(a.name))} × ${esc(initial(b.name))}</span><i class="sep"></i>${ICON.star(15)}<span>${esc(m.anniv)}</span></div></div>
+    ${m.pairEn ? `<div class="ov pc-giant clamp2">${esc(m.pairEn)}</div>` : ''}
+    ${chips.map((c, i) => (c.length ? `<div class="ov pc-chip" style="right:${pos[i].right};top:${pos[i].top}">${c.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : '')).join('')}
+    <div class="ov pc-htext">
+      <h1 class="clamp1">${esc(m.pairName)}</h1>
+      ${m.tagline ? `<p class="clamp2">${esc(m.tagline)}</p>` : ''}
+    </div>
+    <div class="ov pc-search">${ICON.search(20)}<span>${esc(m.pairName)}  ${esc(a.name)} × ${esc(b.name)}</span></div>
+    <div class="ov pc-player">
+      <div class="pc-progress"><div class="fill"></div><div class="knob"></div></div>
+      <div class="pc-controls">${ICON.pause(22)}${ICON.next(22)}${ICON.volume(22)}<span>${esc(m.anniv)}  ·  ${esc(ddayText())}</span><span class="sp"></span>${ICON.cc(22)}${ICON.gear(22)}${ICON.pip(22)}${ICON.full(22)}</div>
+    </div>
+  </section>`;
+}
+
+function personHTML(c) {
+  const p = state[c];
+  return `<div class="pc-person">${ph(c + '.img', '', { hint: '' })}
+    <div style="min-width:0"><b class="clamp1">${esc(p.name)}</b><span class="clamp1">${esc(p.role)}</span></div>
+    ${p.birth ? `<span class="t">${ICON.heart(12)}${esc(p.birth)}</span>` : ''}</div>`;
+}
+
+function sideHTML() {
+  const m = state.main, mu = state.music;
+  return `
+  <div class="pc-side">
+    <section class="pc-box pc-chars">${personHTML('a')}${personHTML('b')}</section>
+    <section class="pc-box pc-music">
+      ${ph('music.img', '', { hint: '커버' })}
+      <div style="min-width:0"><small>NOW PLAYING</small><b class="clamp1">${esc(mu.title)}</b><span class="art clamp1">${esc(mu.artist)}</span>
+        <div class="pc-slider"><i></i><em></em></div>
+        <div class="pc-mctl">${ICON.prev(18)}<span class="play">${ICON.play(18)}</span>${ICON.next(18)}<span class="len">${esc(mu.length)}</span></div>
+      </div>
+    </section>
+    <section class="pc-box pc-kw"><div class="pc-box-h"><b>Current Tags</b><span>${state.keywords.length} tags</span></div>
+      <div class="list">${state.keywords.map((k) => `<span>${esc(k)}</span>`).join('')}</div></section>
+    <section class="pc-box pc-media">
+      ${ph('media.img', '', { hint: '서브 일러스트 업로드' })}
+      <div class="cap"><div><b>${esc(state.media.label)}</b><small>${esc(state.media.caption)}</small></div><span class="arr">${ICON.prev(14)}${ICON.next(14)}</span></div>
+    </section>
+    <section class="pc-stat"><div class="num">${esc(ddayText())}</div><div class="lbl">since ${esc(m.anniv)} — present</div><span class="ico">${ICON.heart(24)}</span></section>
+  </div>`;
+}
+
+function renderCard() {
+  const s = state, m = s.meta, mn = s.main;
+  const card = $('#card');
+  card.className = 't-' + s.theme;
+  card.style.setProperty('--c-accent', s.accent);
+  card.style.setProperty('--c-on-accent', readableOn(s.accent));
+  card.innerHTML = `
+    ${bgHTML()}
+    <div class="pc-out top">
+      <div class="grp"><span>${esc(m.studio)}</span><span>·</span><span>${esc(mn.pairName)}</span></div>
+      <div class="grp">${m.credit ? `<span class="pill">© ${esc(m.credit)}</span>` : ''}<span class="pageno">${esc(m.page)}</span></div>
+    </div>
+    <div class="pc-win">
+      <nav class="pc-rail">
+        <div class="pc-lights"><i></i><i></i><i></i></div>
+        <div class="pc-mark">${esc(initial(s.a.name))}${esc(initial(s.b.name))}</div>
+        <span class="ic">${ICON.home(20)}</span>
+        <span class="ic on">${ICON.star(20)}</span>
+        <span class="ic">${ICON.camera(20)}</span>
+        <span class="ic">${ICON.bookmark(20)}</span>
+        <span class="ic">${ICON.grid(20)}</span>
+        <span class="sp"></span>
+        ${ph('a.img', '', { static: true })}${ph('b.img', '', { static: true })}
+        <div class="pc-toggle"><span>${ICON.grid(16)}</span><span>${ICON.layers(16)}</span></div>
+      </nav>
+      <div class="pc-main">
+        ${heroHTML()}
+        <div class="pc-input">
+          <div class="field"><span class="hash">#</span><span class="txt">${esc(mn.dialogue)}</span><span class="send">${ICON.send(20)}</span></div>
+          <div class="ver"><i>${ICON.clock(18)}</i>${esc(mn.anniv)}</div>
+        </div>
+      </div>
+      ${sideHTML()}
+    </div>
+    <div class="pc-out bot">
+      <div class="grp"><div class="pc-swatches"><i style="background:var(--c-frame)"></i><i style="background:var(--c-accent)"></i><i style="background:var(--c-sw3)"></i><i style="background:var(--c-pop)"></i></div>${ICON.globe(15)}<span style="text-transform:none">${esc(m.sideText)}</span></div>
+      <div class="grp"><span>Made by ${esc(m.madeBy)}</span><span>·</span><span>Illust. ${esc(m.illust)}</span><span>·</span><span>${ICON.mail(14)} Save for later</span></div>
+    </div>`;
+  fit();
+}
+
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; renderCard(); });
+}
+
+function applyTransform(path) {
+  const o = get(path);
+  $$(`[data-img="${path}"]`).forEach((el) => {
+    const im = el.querySelector('img');
+    if (im) im.style.transform = tf(o, +el.dataset.boost || 1);
+  });
+  // 편집창 슬라이더 동기화
+  for (const k of ['x', 'y', 's']) {
+    const inp = $(`#editorBody input[data-p="${path}.${k}"]`);
+    if (inp && document.activeElement !== inp) {
+      inp.value = o[k];
+      const out = inp.parentElement.querySelector('output');
+      if (out) out.textContent = fmtSlider(k, o[k]);
+    }
+  }
+}
+const fmtSlider = (k, v) => (k === 's' ? `${Math.round(v * 100)}%` : `${Math.round(v)}`);
+
+/* =========================================================
+   편집창
+   ========================================================= */
+const charFields = (c) => [
+  { t: 'image', p: `${c}.img`, label: '캐릭터 이미지', help: '얼굴이 보이게 확대해 두면 좋아요' },
+  { t: 'row', items: [{ t: 'text', p: `${c}.name`, label: '이름' }, { t: 'text', p: `${c}.birth`, label: '생일', help: '예: 03.21' }] },
+  { t: 'text', p: `${c}.role`, label: '한 줄 설명' },
+];
+
+const SECTIONS = [
+  { id: 'main', title: '메인', fields: [
+    { t: 'image', p: 'main.img', label: '메인 일러스트' },
+    { t: 'row', items: [{ t: 'text', p: 'main.pairName', label: '페어명' }, { t: 'text', p: 'main.pairEn', label: '영문 제목 (큰 글씨)' }] },
+    { t: 'text', p: 'main.tagline', label: '한 줄 소개' },
+    { t: 'text', p: 'main.dialogue', label: '대표 대사', help: '아래 입력창 모양 칸에 들어가요' },
+    { t: 'row', items: [{ t: 'text', p: 'main.anniv', label: '기념일' }, { t: 'text', p: 'main.dday', label: 'D-day', help: '비워 두면 기념일로 자동 계산' }] },
+  ] },
+  { id: 'a', title: '캐릭터 A', fields: charFields('a') },
+  { id: 'b', title: '캐릭터 B', fields: charFields('b') },
+  { id: 'music', title: '노래', fields: [
+    { t: 'image', p: 'music.img', label: '앨범 커버' },
+    { t: 'row', items: [{ t: 'text', p: 'music.title', label: '곡 제목' }, { t: 'text', p: 'music.artist', label: '아티스트' }] },
+    { t: 'text', p: 'music.length', label: '곡 길이' },
+  ] },
+  { id: 'media', title: '서브 일러스트', fields: [
+    { t: 'image', p: 'media.img', label: '서브 일러스트', help: '오른쪽 Media 칸에 들어가요' },
+    { t: 'row', items: [{ t: 'text', p: 'media.label', label: '제목' }, { t: 'text', p: 'media.caption', label: '작은 문구' }] },
+  ] },
+  { id: 'kw', title: '키워드', fields: [{ t: 'tags', p: 'keywords', label: '키워드', help: '쉼표(,)로 구분 · 앞의 4개는 메인 일러스트 위에도 떠요' }] },
+  { id: 'theme', title: '테마 · 배경', fields: [
+    { t: 'theme' },
+    { t: 'accent' },
+    { t: 'image', p: 'bg.img', label: '배경 이미지', help: '비워 두면 테마 색 그라데이션이 깔려요' },
+    { t: 'range', p: 'bg.blur', label: '배경 흐림', min: 0, max: 60, step: 1 },
+    { t: 'range', p: 'bg.dim', label: '배경 덮기', min: 0, max: 90, step: 1 },
+  ] },
+  { id: 'foot', title: '크레딧', fields: [
+    { t: 'row', items: [{ t: 'text', p: 'meta.madeBy', label: 'Made by' }, { t: 'text', p: 'meta.illust', label: 'Illust.' }] },
+    { t: 'row', items: [{ t: 'text', p: 'meta.credit', label: '© 표시' }, { t: 'text', p: 'meta.page', label: '페이지 번호' }] },
+    { t: 'row', items: [{ t: 'text', p: 'meta.studio', label: '상단 문구' }, { t: 'text', p: 'meta.sideText', label: '하단 문구' }] },
+  ] },
+];
+
+const openSecs = new Set(['main']);
+
+function fieldHTML(f) {
+  const help = f.help ? `<span class="help">${esc(f.help)}</span>` : '';
+  switch (f.t) {
+    case 'row':
+      return `<div class="row2">${f.items.map(fieldHTML).join('')}</div>`;
+    case 'note':
+      return `<p class="help" style="margin:0;color:var(--ui-muted);font-size:12px">${esc(f.text)}</p>`;
+    case 'text':
+      return `<div class="f"><label>${esc(f.label)}</label><input type="text" data-p="${f.p}" value="${esc(get(f.p))}">${help}</div>`;
+    case 'ta':
+      return `<div class="f"><label>${esc(f.label)}</label><textarea data-p="${f.p}" rows="3">${esc(get(f.p))}</textarea>${help}</div>`;
+    case 'check':
+      return `<label class="check"><input type="checkbox" data-p="${f.p}" data-k="bool" ${get(f.p) ? 'checked' : ''}>${esc(f.label)}</label>`;
+    case 'range':
+      return `<div class="f"><label>${esc(f.label)}</label><div class="slider" style="grid-template-columns:1fr 44px"><input type="range" min="${f.min}" max="${f.max}" step="${f.step}" data-p="${f.p}" data-k="num" value="${get(f.p)}"><output>${get(f.p)}</output></div></div>`;
+    case 'tags':
+      return `<div class="f"><label>${esc(f.label)}</label><input type="text" data-p="${f.p}" data-k="tags" value="${esc(get(f.p).join(', '))}">${help}</div>`;
+    case 'lines':
+      return `<div class="f"><label>${esc(f.label)}</label><textarea data-p="${f.p}" data-k="lines" rows="5">${esc(get(f.p).join('\n'))}</textarea>${help}</div>`;
+    case 'image':
+      return imageFieldHTML(f.p, f.label, f.help);
+    case 'theme':
+      return `<div class="f"><span class="f-label">테마</span><div class="seg">${THEMES.map((t) => `<button data-act="theme" data-v="${t.id}" class="${state.theme === t.id ? 'on' : ''}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.c};margin-right:6px;border:1px solid #555"></span>${t.name}</button>`).join('')}</div></div>`;
+    case 'accent':
+      return `<div class="f"><span class="f-label">강조색</span><div class="color-row"><input type="color" data-p="accent" value="${esc(state.accent)}">${ACCENTS.map((c) => `<button class="swatch-btn ${state.accent.toLowerCase() === c ? 'on' : ''}" style="background:${c}" data-act="accent" data-v="${c}" title="${c}"></button>`).join('')}</div></div>`;
+    case 'kv': {
+      const arr = get(f.p);
+      return `<div class="f"><span class="f-label">${esc(f.label)}</span><div class="list">${arr.map((it, i) => `
+        <div class="kv"><input type="text" placeholder="${esc(f.kl)}" data-p="${f.p}.${i}.k" value="${esc(it.k)}"><textarea rows="1" placeholder="${esc(f.vl)}" data-p="${f.p}.${i}.v">${esc(it.v)}</textarea><button data-act="del" data-p="${f.p}" data-i="${i}" title="삭제">✕</button></div>`).join('')}
+        <button class="add-btn" data-act="add" data-p="${f.p}" data-make="kv">+ 항목 추가</button></div></div>`;
+    }
+    case 'list': {
+      const arr = get(f.p);
+      return `<div class="list" data-list="${f.p}">${arr.map((it, i) => `
+        <div class="item">
+          <div class="item-head"><span>${esc(f.unit)} ${String(i + 1).padStart(2, '0')}</span>
+            <button data-act="up" data-p="${f.p}" data-i="${i}" title="위로">↑</button>
+            <button data-act="down" data-p="${f.p}" data-i="${i}" title="아래로">↓</button>
+            <button class="del" data-act="del" data-p="${f.p}" data-i="${i}" title="삭제">✕</button>
+          </div>
+          ${f.item.map((sf) => {
+            const p = `${f.p}.${i}.${sf.k}`;
+            if (sf.image) return imageFieldHTML(p, sf.label, '', true);
+            return sf.ta
+              ? `<div class="f"><label>${esc(sf.label)}</label><textarea data-p="${p}" rows="3">${esc(it[sf.k])}</textarea></div>`
+              : `<div class="f"><label>${esc(sf.label)}</label><input type="text" data-p="${p}" value="${esc(it[sf.k])}"></div>`;
+          }).join('')}
+        </div>`).join('')}
+        ${!f.max || arr.length < f.max ? `<button class="add-btn" data-act="add" data-p="${f.p}">+ ${esc(f.unit)} 추가</button>` : `<p class="help" style="margin:0;font-size:11px;color:var(--ui-muted);text-align:center">최대 ${f.max}개까지 들어가요</p>`}</div>`;
+    }
+  }
+  return '';
+}
+
+function imageFieldHTML(p, label, help, compact) {
+  const o = get(p);
+  const has = !!o.src;
+  return `<div class="imgf">
+    <div class="imgf-top">
+      <div class="imgf-thumb" style="${has ? `background-image:url('${o.src}')` : ''}"></div>
+      <div class="imgf-name">${esc(label)}<small>${has ? '미리보기에서 드래그 · 휠로 조정' : esc(help || '아직 이미지가 없어요')}</small></div>
+      <div class="imgf-btns">
+        <button class="up" data-act="upload" data-p="${p}">${has ? '변경' : '업로드'}</button>
+        ${has ? `<button data-act="clear" data-p="${p}" title="이미지 삭제">✕</button>` : ''}
+      </div>
+    </div>
+    ${has ? `
+    <div class="slider"><span>좌우</span><input type="range" min="-100" max="100" step="0.5" data-p="${p}.x" data-k="num" value="${o.x}"><output>${fmtSlider('x', o.x)}</output></div>
+    <div class="slider"><span>상하</span><input type="range" min="-100" max="100" step="0.5" data-p="${p}.y" data-k="num" value="${o.y}"><output>${fmtSlider('y', o.y)}</output></div>
+    <div class="slider"><span>확대</span><input type="range" min="0.3" max="5" step="0.01" data-p="${p}.s" data-k="num" value="${o.s}"><output>${fmtSlider('s', o.s)}</output></div>
+    <div style="text-align:right"><button class="mini" data-act="resetimg" data-p="${p}">위치 초기화</button></div>` : ''}
+  </div>`;
+}
+
+function renderEditor() {
+  const body = $('#editorBody');
+  const ed = $('#editor');
+  const scroll = ed.scrollTop;
+  body.innerHTML = SECTIONS.map((s, i) => `
+    <details class="sec" data-sec="${s.id}" ${openSecs.has(s.id) ? 'open' : ''}>
+      <summary><span class="num">${String(i + 1).padStart(2, '0')}</span><span class="ttl">${esc(s.title)}</span><span class="chev">${ICON.chev(16)}</span></summary>
+      <div class="sec-body">${s.fields.map(fieldHTML).join('')}</div>
+    </details>`).join('');
+  ed.scrollTop = scroll;
+}
+
+/* ---------- 편집창 이벤트 ---------- */
+function onEditorInput(e) {
+  const el = e.target;
+  const p = el.dataset.p;
+  if (!p) return;
+  let v;
+  switch (el.dataset.k) {
+    case 'bool': v = el.checked; break;
+    case 'num': v = parseFloat(el.value); break;
+    case 'tags': v = el.value.split(',').map((s) => s.trim()).filter(Boolean); break;
+    case 'lines': v = el.value.split('\n').map((s) => s.trim()).filter(Boolean); break;
+    default: v = el.value;
+  }
+  set(p, v);
+  const out = el.parentElement.querySelector('output');
+  const m = /^(.*)\.(x|y|s)$/.exec(p);
+  if (m && get(m[1])?.src !== undefined) {
+    if (out) out.textContent = fmtSlider(m[2], v);
+    applyTransform(m[1]);
+  } else {
+    if (out) out.textContent = v;
+    if (p === 'accent') $$('.swatch-btn').forEach((b) => b.classList.toggle('on', b.dataset.v === v.toLowerCase()));
+    scheduleRender();
+  }
+  save();
+}
+
+function makeFor(p) {
+  for (const s of SECTIONS) for (const f of s.fields) if (f.t === 'list' && f.p === p) return f.make();
+  return { k: '', v: '' };
+}
+
+function onEditorClick(e) {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const { act, p } = b.dataset;
+  const i = +b.dataset.i;
+  switch (act) {
+    case 'theme': state.theme = b.dataset.v; break;
+    case 'accent': state.accent = b.dataset.v; break;
+    case 'upload': pickImage(p); return;
+    case 'clear': set(p, img()); break;
+    case 'resetimg': { const o = get(p); o.x = 0; o.y = 0; o.s = 1; applyTransform(p); save(); return; }
+    case 'add': get(p).push(makeFor(p)); break;
+    case 'del': get(p).splice(i, 1); break;
+    case 'up': { const a = get(p); if (i > 0) [a[i - 1], a[i]] = [a[i], a[i - 1]]; break; }
+    case 'down': { const a = get(p); if (i < a.length - 1) [a[i + 1], a[i]] = [a[i], a[i + 1]]; break; }
+    default: return;
+  }
+  renderEditor();
+  renderCard();
+  save();
+}
+
+/* ---------- 이미지 업로드 ---------- */
+let pendingImgPath = null;
+function pickImage(path) {
+  pendingImgPath = path;
+  const fi = $('#fileInput');
+  fi.value = '';
+  fi.click();
+}
+function readImage(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = reject;
+    fr.onload = () => {
+      const im = new Image();
+      im.onerror = reject;
+      im.onload = () => {
+        const max = 2600;
+        const r = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        if (r === 1 && file.size < 2.5e6) return resolve(fr.result);
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * r);
+        c.height = Math.round(im.naturalHeight * r);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        let out = c.toDataURL('image/webp', 0.92);
+        if (!out.startsWith('data:image/webp')) out = c.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92);
+        resolve(out);
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+async function onFile(e) {
+  const file = e.target.files[0];
+  if (!file || !pendingImgPath) return;
+  try {
+    const src = await readImage(file);
+    set(pendingImgPath, { src, x: 0, y: 0, s: 1 });
+    renderEditor();
+    renderCard();
+    save();
+  } catch {
+    toast('이미지를 읽지 못했어요. 다른 파일로 시도해 주세요.');
+  }
+  pendingImgPath = null;
+}
+
+/* ---------- 미리보기에서 드래그 / 휠 / 핀치 ---------- */
+const pointers = new Map();
+let drag = null;
+
+function onCardPointerDown(e) {
+  const fr = e.target.closest('.ph.editable');
+  if (!fr) return;
+  const path = fr.dataset.img;
+  const o = get(path);
+  if (!o.src) return; // 빈 칸은 click에서 업로드
+  e.preventDefault();
+  fr.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const rect = fr.getBoundingClientRect();
+  drag = { fr, path, rect, sx: o.x, sy: o.y, ss: o.s, px: e.clientX, py: e.clientY, d0: null };
+  if (pointers.size === 2) drag.d0 = pinchDist();
+}
+function pinchDist() {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function onCardPointerMove(e) {
+  if (!drag || !pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const o = get(drag.path);
+  if (pointers.size >= 2) {
+    if (!drag.d0) { drag.d0 = pinchDist(); drag.ss = o.s; }
+    o.s = clamp(drag.ss * (pinchDist() / drag.d0), 0.3, 5);
+  } else {
+    o.x = clamp(drag.sx + ((e.clientX - drag.px) / drag.rect.width) * 100, -150, 150);
+    o.y = clamp(drag.sy + ((e.clientY - drag.py) / drag.rect.height) * 100, -150, 150);
+  }
+  applyTransform(drag.path);
+}
+function onCardPointerUp(e) {
+  pointers.delete(e.pointerId);
+  if (!drag) return;
+  if (pointers.size === 0) { drag = null; save(); }
+  else { // 핀치 끝나고 한 손가락 남았을 때 기준점 재설정
+    const o = get(drag.path);
+    const [p] = [...pointers.values()];
+    Object.assign(drag, { sx: o.x, sy: o.y, ss: o.s, px: p.x, py: p.y, d0: null });
+  }
+}
+function onCardWheel(e) {
+  const fr = e.target.closest('.ph.editable');
+  if (!fr) return;
+  const path = fr.dataset.img;
+  const o = get(path);
+  if (!o.src) return;
+  e.preventDefault();
+  o.s = clamp(o.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), 0.3, 5);
+  applyTransform(path);
+  save();
+}
+function onCardClick(e) {
+  const fr = e.target.closest('.ph.editable.empty');
+  if (fr) pickImage(fr.dataset.img);
+}
+function onCardDblClick(e) {
+  const fr = e.target.closest('.ph.editable');
+  if (!fr || fr.classList.contains('empty')) return;
+  const o = get(fr.dataset.img);
+  o.x = 0; o.y = 0; o.s = 1;
+  applyTransform(fr.dataset.img);
+  save();
+}
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* ---------- 미리보기 배율 ---------- */
+let zoomMode = 'fit';
+function fit() {
+  const card = $('#card'), stage = $('#stage');
+  const h = CARD_H;
+  const avail = stage.clientWidth - 48;
+  const s = zoomMode === 'fit' ? Math.min(1, avail / CARD_W) : +zoomMode;
+  $('#scaler').style.transform = `scale(${s})`;
+  $('#sizer').style.width = `${CARD_W * s}px`;
+  $('#sizer').style.height = `${h * s}px`;
+}
+
+/* ---------- PNG 저장 ---------- */
+async function exportPng() {
+  const btn = $('#btnExport');
+  if (!window.htmlToImage) { toast('저장 기능을 불러오는 중이에요. 잠시 후 다시 눌러 주세요.'); return; }
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = '저장 중…';
+  const node = $('#card');
+  try {
+    await document.fonts.ready;
+    const opts = {
+      pixelRatio: +$('#exportScale').value,
+      width: CARD_W,
+      height: CARD_H,
+      cacheBust: false,
+      filter: (n) => !(n.classList && n.classList.contains('no-export')),
+    };
+    node.classList.add('exporting');
+    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+    let url;
+    try {
+      if (isSafari) await htmlToImage.toPng(node, opts); // Safari는 첫 번째 렌더에서 이미지가 빠질 때가 있어 한 번 더
+      url = await htmlToImage.toPng(node, opts);
+    } catch (err) {
+      console.warn('글꼴 포함 저장 실패, 글꼴 없이 다시 시도', err);
+      url = await htmlToImage.toPng(node, { ...opts, skipFonts: true });
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(state.meta.pairName || 'pair').replace(/[\\/:*?"<>|]/g, '')}_페어틀.png`;
+    a.click();
+    toast('PNG로 저장했어요!');
+  } catch (err) {
+    console.error(err);
+    toast('저장에 실패했어요. 이미지 크기를 줄이거나 1x로 시도해 보세요.');
+  } finally {
+    node.classList.remove('exporting');
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+/* ---------- 작업 저장/불러오기 ---------- */
+function saveJson() {
+  const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(state.meta.pairName || 'pair').replace(/[\\/:*?"<>|]/g, '')}_페어틀.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function loadJson(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    state = deepMerge(defaults(), JSON.parse(await file.text()));
+    renderEditor();
+    renderCard();
+    save();
+    toast('불러왔어요!');
+  } catch {
+    toast('올바른 작업 파일이 아니에요.');
+  }
+  e.target.value = '';
+}
+
+/* ---------- 시작 ---------- */
+function init() {
+  renderEditor();
+  renderCard();
+
+  const ed = $('#editorBody');
+  ed.addEventListener('input', onEditorInput);
+  ed.addEventListener('click', onEditorClick);
+  ed.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (d.matches?.('details.sec')) d.open ? openSecs.add(d.dataset.sec) : openSecs.delete(d.dataset.sec);
+  }, true);
+
+  $('#btnOpenAll').onclick = () => { SECTIONS.forEach((s) => openSecs.add(s.id)); $$('details.sec').forEach((d) => (d.open = true)); };
+  $('#btnCloseAll').onclick = () => { openSecs.clear(); $$('details.sec').forEach((d) => (d.open = false)); };
+  $('#btnReset').onclick = () => {
+    if (!confirm('모든 내용과 이미지를 지우고 처음 예시로 되돌릴까요?')) return;
+    state = defaults();
+    renderEditor(); renderCard(); save();
+  };
+
+  $('#fileInput').addEventListener('change', onFile);
+  $('#jsonInput').addEventListener('change', loadJson);
+  $('#btnSave').onclick = saveJson;
+  $('#btnLoad').onclick = () => $('#jsonInput').click();
+  $('#btnExport').onclick = exportPng;
+
+  const card = $('#card');
+  card.addEventListener('pointerdown', onCardPointerDown);
+  card.addEventListener('pointermove', onCardPointerMove);
+  card.addEventListener('pointerup', onCardPointerUp);
+  card.addEventListener('pointercancel', onCardPointerUp);
+  card.addEventListener('wheel', onCardWheel, { passive: false });
+  card.addEventListener('click', onCardClick);
+  card.addEventListener('dblclick', onCardDblClick);
+
+  $$('.zoom-ctl button').forEach((b) => b.addEventListener('click', () => {
+    zoomMode = b.dataset.zoom;
+    $$('.zoom-ctl button').forEach((x) => x.classList.toggle('on', x === b));
+    fit();
+  }));
+  new ResizeObserver(fit).observe($('#stage'));
+  new ResizeObserver(fit).observe(card);
+  document.fonts?.ready.then(fit);
+}
+document.addEventListener('DOMContentLoaded', init);

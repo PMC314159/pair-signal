@@ -1,9 +1,69 @@
-<!doctype html>
-<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#9b75ee"><title>PAIR SIGNAL · Cinema</title><meta name="description" content="컬러 일러스트와 흑백 블러 배경, 움직이는 D-day로 꾸미는 나만의 시네마."><link rel="stylesheet" href="style.css?v=20261203-title-2"></head>
-<body><header><a class="brand" href="./"><span class="brand-symbol">◉</span> PAIR SIGNAL <span class="brand-edition">Cinema</span></a><div class="export-actions"><button id="exportGif">GIF 저장</button><button id="exportMp4">MP4 저장</button><button id="download" class="primary">PNG 저장</button></div></header>
-<main><section class="workspace"><div class="studio-toolbar"><span>미리보기 <small id="canvasSize">1600 × 900</small></span><button id="finalFrame" class="text-button">최종 장면 보기</button></div><div class="preview-shell"><div class="canvas-wrap"><canvas id="preview" width="1600" height="900" aria-label="페어 시네마 실시간 미리보기"></canvas></div></div><div class="transport"><button id="previous" aria-label="처음으로"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5L8 12l11 7z"/></svg></button><button id="play" aria-label="애니메이션 재생"><svg viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg></button><button id="next" aria-label="끝으로"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z"/></svg></button><output id="timecode">00:06 / 00:06</output><button id="replayDays" class="replay-button">등장 모션 다시 보기</button></div><div class="stage-bottom"><span>일러스트 위에 담는 작은 순간들.</span><span>PNG · 최종 장면 / GIF·MP4 · 애니메이션</span></div><div id="exportProgress" class="export-progress" hidden><span id="exportStatus">저장 준비 중</span><progress id="progress" max="1" value="0"></progress><button id="cancelExport">취소</button></div><p class="privacy">업로드한 이미지는 이 브라우저에서만 편집됩니다.</p></section>
-<aside><div class="editor-heading"><h2>나의 시네마</h2><button id="reset" class="text-button">초기화</button></div>
-<details open><summary><b>일러스트</b><span>＋</span></summary><div class="section-content"><p class="helper">여섯 칸의 이미지를 각각 바꿀 수 있어요. 클릭하거나 각 칸에 이미지를 놓아주세요.</p><label class="slot-upload" id="dropzone-main"><input type="file" id="upload-main" accept="image/png,image/jpeg,image/webp,image/avif"><span class="slot-thumb"><img id="thumb-main" alt=""><span>＋</span></span><span><strong>메인 일러스트</strong><small>큰 화면 · 컬러</small><small class="file-name" id="fileInfo-main">선택한 이미지 없음</small></span></label><label class="slot-upload" id="dropzone-background"><input type="file" id="upload-background" accept="image/png,image/jpeg,image/webp,image/avif"><span class="slot-thumb"><img id="thumb-background" alt=""><span>＋</span></span><span><strong>배경 일러스트</strong><small>바깥 배경 · 미지정 시 메인 이미지 사용</small><small class="file-name" id="fileInfo-background">선택한 이미지 없음</small></span></label><label class="slot-upload" id="dropzone-cover"><input type="file" id="upload-cover" accept="image/png,image/jpeg,image/webp,image/avif"><span class="slot-thumb"><img id="thumb-cover" alt=""><span>＋</span></span><span><strong>플레이어 커버</strong><small>오른쪽 위 · 컬러</small><small class="file-name" id="fileInfo-cover">선택한 이미지 없음</small></span></label><label class="slot-upload" id="dropzone-media"><input type="file" id="upload-media" accept="image/png,image/jpeg,image/webp,image/avif"><span class="slot-thumb"><img id="thumb-media" alt=""><span>＋</span></span><span><strong>왼쪽 대사 이미지</strong><small>대사 카드의 작은 이미지</small><small class="file-name" id="fileInfo-media">선택한 이미지 없음</small></span></label><label class="slot-upload" id="dropzone-avatar"><input type="file" id="upload-avatar" accept="image/png,image/jpeg,image/webp,image/avif"><span class="slot-thumb"><img id="thumb-avatar" alt=""><span>＋</span></span><span><strong>프로필 이미지</strong><small>왼쪽 아이콘 목록 · 컬러</small><small class="file-name" id="fileInfo-avatar">선택한 이미지 없음</small></span></label><label class="slot-upload" id="dropzone-reply"><input type="file" id="upload-reply" accept="image/png,image/jpeg,image/webp,image/avif"><span class="slot-thumb"><img id="thumb-reply" alt=""><span>＋</span></span><span><strong>오른쪽 대사 이미지</strong><small>두 번째 페어의 작은 이미지</small><small class="file-name" id="fileInfo-reply">선택한 이미지 없음</small></span></label><label>위치 조절할 이미지<select id="selectedSlot"><option value="main">메인 일러스트</option><option value="background">배경 일러스트</option><option value="cover">플레이어 커버</option><option value="media">대사 카드 이미지</option><option value="avatar">프로필 이미지</option><option value="reply">오른쪽 대사 이미지</option></select></label><label>이미지 표시 방식<select id="imageFit"><option value="contain">전체 보이기 · 비율 유지</option><option value="cover">칸에 꽉 채우기</option></select></label><p class="helper">메인과 앨범 커버는 기본으로 꽉 채웁니다. 전체 보이기는 원본 비율을 유지하며, 프로필·대사 이미지는 원 안에 전부 들어오게 맞춥니다. 꽉 채우기나 확대를 선택하면 일부가 가려질 수 있어요.</p><label class="range-label">확대 / 축소 <output id="zoomValue"></output><input id="zoom" type="range" min="0.3" max="3" step="0.01"></label><label class="range-label">좌우 위치<input id="panX" type="range" min="-1000" max="1000"></label><label class="range-label">상하 위치<input id="panY" type="range" min="-1000" max="1000"></label><button id="fitImage" class="wide-button">이 이미지 위치 맞추기</button></div></details>
-<details open id="musicSection"><summary><b>음악 플레이어</b><span>＋</span></summary><div class="section-content"><label>곡명<input id="songTitle" maxlength="70"></label><label>아티스트<input id="songArtist" maxlength="70"></label><label class="audio-upload">음원 선택 (선택 사항)<input id="audioFile" type="file" accept="audio/*"><span id="audioInfo">MP3 · WAV · M4A · OGG, 최대 50MB</span></label><audio id="musicAudio" controls preload="metadata" hidden></audio><div class="row"><button class="wide-button" id="musicBack">처음으로</button><button class="wide-button" id="musicToggle">음악 재생</button><button class="wide-button" id="musicForward">끝으로</button></div><p class="helper">음원을 넣으면 미리보기에서 재생할 수 있어요. 이미지는 서버로 전송하지 않으며 GIF·MP4 저장 파일은 무음입니다.</p></div></details><details open><summary><b>D-day</b><span>＋</span></summary><div class="section-content"><label class="check"><input id="ddayEnabled" type="checkbox">D-day 보이기</label><label>기준일<input id="startDate" type="date" min="0001-01-01" max="9999-12-31"></label><label>숫자가 넘어오는 일수<input id="rollDays" type="number" min="0" max="36500" step="1" value="10"></label><p class="helper">예: 오늘이 D+100이고 10일로 설정하면 D+90에서 D+100까지 넘어옵니다. 기준일이 최근이면 D+0부터 시작해요. 오늘은 한국 시간 기준이며, 화면에는 날짜를 표시하지 않습니다.</p></div></details>
-<details open><summary><b>색상</b><span>＋</span></summary><div class="section-content"><h3 class="color-heading">음악 플레이어</h3><div class="color-grid"><label>플레이어 배경<input type="color" id="musicCardColor" aria-label="플레이어 배경"><input class="color-hex" id="musicCardColorHex" maxlength="7" aria-label="플레이어 배경 HEX" placeholder="#ffffff" spellcheck="false"></label><label>플레이어 글자<input type="color" id="musicTextColor" aria-label="플레이어 글자"><input class="color-hex" id="musicTextColorHex" maxlength="7" aria-label="플레이어 글자 HEX" placeholder="#ffffff" spellcheck="false"></label><label>버튼 · 진행 바<input type="color" id="musicAccentColor" aria-label="버튼 · 진행 바"><input class="color-hex" id="musicAccentColorHex" maxlength="7" aria-label="버튼 · 진행 바 HEX" placeholder="#ffffff" spellcheck="false"></label></div><label class="range-label">플레이어 불투명도<output id="musicOpacityValue"></output><input id="musicOpacity" type="range" min="0" max="100" step="1"></label><h3 class="color-heading">왼쪽 아이콘</h3><div class="color-grid"><label>동그라미 배경<input type="color" id="railCircleColor" aria-label="동그라미 배경"><input class="color-hex" id="railCircleColorHex" maxlength="7" aria-label="동그라미 배경 HEX" placeholder="#ffffff" spellcheck="false"></label><label>일반 아이콘<input type="color" id="railIconColor" aria-label="일반 아이콘"><input class="color-hex" id="railIconColorHex" maxlength="7" aria-label="일반 아이콘 HEX" placeholder="#ffffff" spellcheck="false"></label><label>포인트 아이콘<input type="color" id="railAccentColor" aria-label="포인트 아이콘"><input class="color-hex" id="railAccentColorHex" maxlength="7" aria-label="포인트 아이콘 HEX" placeholder="#ffffff" spellcheck="false"></label></div><label class="range-label">동그라미 불투명도<output id="railOpacityValue"></output><input id="railOpacity" type="range" min="0" max="100" step="1"></label></div></details><details open><summary><b>화면과 무드</b><span>＋</span></summary><div class="section-content"><label>화면 비율<select id="ratio"><option>16:9</option><option>4:3</option><option>1:1</option><option>3:4</option><option>9:16</option></select></label><label>페어명 위의 짧은 문구<input id="eyebrow" maxlength="100"></label><label>페어명<input id="pair" maxlength="80" placeholder="재생 버튼 위에 표시 · 비우면 숨김"></label><label>왼쪽 페어의 대사<textarea id="quote" rows="2" maxlength="160"></textarea></label><label>오른쪽 페어의 대사<textarea id="reply" rows="2" maxlength="160"></textarea></label><p class="helper">대사 카드는 왼쪽·오른쪽 정렬로 표시됩니다. 각 대사는 짧게 1~2줄이 잘 어울려요.</p><label class="range-label">배경 흐림 <output id="blurValue"></output><input id="blur" type="range" min="8" max="60" step="1"></label><p class="helper">바깥 배경에만 흑백·흐림을 적용해요. 메인과 작은 이미지들은 컬러로 유지됩니다.</p></div></details>
-<details open><summary><b>플레이어와 저장</b><span>＋</span></summary><div class="section-content"><label>GIF·MP4 저장 길이 (초)<input id="duration" type="number" min="0.5" max="300" step="0.5"></label><label>커미션주 / 크레딧<input id="credit" maxlength="45" placeholder="비우면 표시하지 않아요"></label><label>저장 해상도<select id="resolution"><option value="1">기본 해상도</option><option value="2">2배 해상도</option></select></label><p class="helper">플레이어는 모션 미리보기를 조작합니다. GIF·MP4는 무음으로 저장되며, 편집 내용은 새로고침하면 초기화됩니다.</p></div></details><p class="helper" id="exportInfo"></p></aside></main><div id="toast" role="status"></div><script type="module" src="app.js?v=20261203-title-2"></script></body></html>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pair Studio · 페어틀 메이커</title>
+  <meta name="description" content="일러스트를 올리고 텍스트를 편집해 나만의 페어틀을 이미지로 저장하세요." />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/anton@5.0.8/latin-400.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.18/latin-500.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dots"><i></i><i></i><i></i></span>
+      <strong>Pair Studio</strong>
+      <span class="brand-sub">페어틀 메이커</span>
+    </div>
+    <div class="top-actions">
+      <div class="zoom-ctl" role="group" aria-label="미리보기 배율">
+        <button data-zoom="fit" class="on">맞춤</button>
+        <button data-zoom="0.5">50%</button>
+        <button data-zoom="1">100%</button>
+      </div>
+      <button id="btnLoad" class="ghost" title="저장해 둔 .json 불러오기">불러오기</button>
+      <button id="btnSave" class="ghost" title="편집 내용을 .json 파일로 저장">작업 저장</button>
+      <select id="exportScale" title="저장 해상도">
+        <option value="1">1x</option>
+        <option value="2" selected>2x</option>
+        <option value="3">3x</option>
+      </select>
+      <button id="btnExport" class="primary">PNG로 저장</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="editor" id="editor" aria-label="편집창">
+      <div class="editor-head">
+        <span>편집</span>
+        <div>
+          <button id="btnOpenAll" class="mini">모두 펼치기</button>
+          <button id="btnCloseAll" class="mini">모두 접기</button>
+        </div>
+      </div>
+      <div id="editorBody"></div>
+      <div class="editor-foot">
+        <button id="btnReset" class="danger-link">처음 상태로 되돌리기</button>
+      </div>
+    </aside>
+
+    <section class="stage" id="stage" aria-label="미리보기">
+      <p class="stage-hint">이미지 위에서 <b>드래그</b>로 이동 · <b>휠</b>(트랙패드 핀치)로 확대/축소 · 빈 칸을 <b>클릭</b>하면 업로드</p>
+      <div class="sizer" id="sizer">
+        <div class="scaler" id="scaler">
+          <div id="card"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <input type="file" id="fileInput" accept="image/*" hidden />
+  <input type="file" id="jsonInput" accept="application/json,.json" hidden />
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
