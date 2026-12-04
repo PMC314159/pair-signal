@@ -150,7 +150,7 @@ function bgHTML() {
   if (b.img.src) {
     return `<div class="pc-bg">${ph('bg.img', '', { static: true, boost: 1 + b.blur / 250, imgStyle: `filter:blur(${b.blur}px)` })}<div class="dim" style="opacity:${b.dim / 100}"></div></div>`;
   }
-  return `<div class="pc-bg"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="blob b4"></i></div>`;
+  return `<div class="pc-bg"><i class="glow"></i></div>`;
 }
 
 function ddayText() {

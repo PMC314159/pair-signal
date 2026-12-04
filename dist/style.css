@@ -297,11 +297,12 @@ button { cursor: pointer; }
 
 /* background */
 .pc-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
-.pc-bg .blob { position: absolute; border-radius: 50%; filter: blur(80px); }
-.pc-bg .b1 { width: 900px; height: 520px; left: -160px; top: -120px; background: var(--c-bg-b); opacity: .85; }
-.pc-bg .b2 { width: 900px; height: 700px; right: -200px; top: -260px; background: var(--c-bg-a); }
-.pc-bg .b3 { width: 1100px; height: 520px; left: 18%; bottom: -260px; background: var(--c-bg-a); opacity: .8; }
-.pc-bg .b4 { width: 700px; height: 600px; right: -120px; bottom: -200px; background: var(--c-bg-b); opacity: .7; }
+.pc-bg .glow { position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 34% 40% at 8% 6%, var(--c-bg-b) 0%, transparent 100%),
+    radial-gradient(ellipse 42% 55% at 92% 0%, var(--c-bg-a) 0%, transparent 100%),
+    radial-gradient(ellipse 45% 40% at 45% 105%, var(--c-bg-a) 0%, transparent 100%),
+    radial-gradient(ellipse 34% 45% at 100% 100%, var(--c-bg-b) 0%, transparent 100%); }
 .pc-bg .ph { position: absolute; inset: 0; background: none; }
 .pc-bg .dim { position: absolute; inset: 0; background: var(--c-bg-c); }
 
