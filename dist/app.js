@@ -590,14 +590,19 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------- 미리보기 배율 ---------- */
 let zoomMode = 'fit';
+let lastFit = '';
 function fit() {
-  const card = $('#card'), stage = $('#stage');
-  const h = CARD_H;
-  const avail = stage.clientWidth - 48;
-  const s = zoomMode === 'fit' ? Math.min(1, avail / CARD_W) : +zoomMode;
+  const stage = $('#stage');
+  // 스크롤바가 생겼다 사라지며 폭이 바뀌어도 배율이 흔들리지 않도록, 스크롤바 폭만큼 미리 빼고 계산
+  const sbw = stage.offsetWidth - stage.clientWidth;
+  const avail = stage.offsetWidth - sbw - 48;
+  const s = zoomMode === 'fit' ? Math.min(1, Math.floor((avail / CARD_W) * 1000) / 1000) : +zoomMode;
+  const key = `${s}`;
+  if (key === lastFit) return;
+  lastFit = key;
   $('#scaler').style.transform = `scale(${s})`;
-  $('#sizer').style.width = `${CARD_W * s}px`;
-  $('#sizer').style.height = `${h * s}px`;
+  $('#sizer').style.width = `${Math.floor(CARD_W * s)}px`;
+  $('#sizer').style.height = `${Math.floor(CARD_H * s)}px`;
 }
 
 /* ---------- PNG 저장 ---------- */
@@ -704,11 +709,12 @@ function init() {
 
   $$('.zoom-ctl button').forEach((b) => b.addEventListener('click', () => {
     zoomMode = b.dataset.zoom;
+    lastFit = '';
     $$('.zoom-ctl button').forEach((x) => x.classList.toggle('on', x === b));
     fit();
   }));
-  new ResizeObserver(fit).observe($('#stage'));
-  new ResizeObserver(fit).observe(card);
+  let fitRaf = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fit); }).observe($('#stage'));
   document.fonts?.ready.then(fit);
 }
 document.addEventListener('DOMContentLoaded', init);
